@@ -1,0 +1,4 @@
+interface:
+  display_name: "SAP ByDesign Data Extraction"
+  short_description: "Run SAP ByDesign WoC Data Extraction from an Excel checklist"
+  default_prompt: "Use $sap-byd-data-extraction to process the SAP ByDesign extraction checklist with approval gates, download Finished files, and update the workbook with file metadata."
