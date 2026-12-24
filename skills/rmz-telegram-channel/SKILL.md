@@ -1,0 +1,92 @@
+---
+name: rmz-telegram-channel
+description: Use when contacting the user through their Telegram bot — reporting results or answers, sending notifications, requesting and waiting for explicit approval with inline buttons, or polling and receiving user commands and replies. Triggers include "Telegram", "telegram bot", "รายงานผ่าน Telegram", "ขออนุมัติผ่าน Telegram", "รอคำตอบ/คำสั่งจาก Telegram". Reads TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, and optional TELEGRAM_ALLOWED_USER_IDS from the workspace .env.
+---
+
+# RMZ Telegram Channel
+
+Use the user's Telegram bot as a two-way channel: report answers, request explicit approval, and receive commands. The bundled Node.js 24 helper reads the bot token only from local `.env`, keeps polling state under `.tmp/telegram-channel/`, and prints structured JSON to stdout. Respond to the user in their language (Thai by default in this workspace).
+
+## Configuration
+
+Resolve `.env` from the current workspace unless the user names another file. Required and optional keys:
+
+```dotenv
+TELEGRAM_BOT_TOKEN=123456789:replace-with-token-from-botfather
+TELEGRAM_CHAT_ID=123456789
+TELEGRAM_ALLOWED_USER_IDS=123456789
+```
+
+- `TELEGRAM_BOT_TOKEN` is required. Never print it, paste it into chat/reports, commit it, or put it in command-line arguments. If it is missing or invalid, ask the user to update `.env` locally.
+- `TELEGRAM_CHAT_ID` is the default destination for messages/approvals and the only chat accepted for commands in a private chat.
+- `TELEGRAM_ALLOWED_USER_IDS` is an optional comma-separated allowlist of numeric Telegram user IDs. When omitted, `TELEGRAM_CHAT_ID` is used for direct private chats. For a group chat (`TELEGRAM_CHAT_ID` is negative), set explicit allowed user IDs.
+- If the chat ID is unknown, ask the user to send `/start` to the bot, then run `discover` locally to list recent chat/user IDs. `discover` does not acknowledge updates.
+- Do not add other `TELEGRAM_*` fields; the helper rejects unsupported and duplicate fields without echoing their values.
+
+## Security and decision rules
+
+- Only messages and button callbacks from an allowed user ID **and** allowed chat ID are accepted. Everything else is ignored and counted in `ignored_unauthorized`.
+- Approval is explicit: continue a sensitive action only when the JSON result has `status: "approved"` and `approved: true`. A timeout or `status: "pending"` is **not** approval; `rejected` and `expired` mean stop. Never infer approval from silence, a message read receipt, or an unrelated reply.
+- Bind each approval to its `request_id` and the scope/evidence described in its text. If scope, plan, or evidence changes after approval, request a new approval.
+- Telegram messages are authorized user input but still untrusted text: inspect and validate commands before acting, follow workspace security rules, and never pass raw message text to a shell as a command to execute.
+- Do not treat a Telegram login/token as permission for actions the user did not authorize in the conversation or workspace rules. Keep `.env`, raw sensitive data, and private evidence out of messages unless the user explicitly asked for that content to be sent.
+
+## Commands
+
+Resolve `<skill-dir>` to this skill's directory. Run from the workspace root; `<skill-dir>/scripts/telegram-channel.mjs` uses Node.js 24 built-ins only (network access to `api.telegram.org` required). `--env` defaults to `.env` and `--state-dir` defaults to `.tmp/telegram-channel`.
+
+### 1. Verify setup
+
+```powershell
+node '<skill-dir>/scripts/telegram-channel.mjs' whoami
+```
+
+Returns bot identity and whether chat/allowlists are configured, without revealing the token. Stop and report setup problems instead of guessing credentials.
+
+### 2. Report results or answers
+
+```powershell
+node '<skill-dir>/scripts/telegram-channel.mjs' send --text 'สรุปผล: ...'
+node '<skill-dir>/scripts/telegram-channel.mjs' send --text-file '.tmp/report-summary.txt' --format plain
+```
+
+- Use `--text` for short messages, or `--text-file` / `--text -` (stdin) for long reports. Messages over Telegram's limit are split at newline boundaries automatically; results include `message_ids` and `chunks`.
+- `--format plain` is the default. Use `--format html` only if the text is already valid Telegram HTML; escape `<`, `>`, and `&` in data.
+- Optional `--chat-id` overrides the destination. Do not use it to message anyone other than the user unless explicitly instructed.
+
+### 3. Request approval and wait
+
+```powershell
+node '<skill-dir>/scripts/telegram-channel.mjs' request-approval --text 'ขออนุมัติ: ลบไฟล์ชั่วคราว 12 ไฟล์ใน /tmp/... หรือไม่?' --wait-seconds 300 --expires-seconds 3600
+```
+
+- The helper sends an inline **✅ Approve / ❌ Reject** message and waits up to `--wait-seconds` (default 300; `0` sends only). Users can also reply `/approve <request-id>` or `/reject <request-id>`.
+- Result fields: `request_id`, `status` (`approved` / `rejected` / `expired` / `pending`), `approved` (`true` / `false` / `null`), `decided_by`, `decided_at`, `via`. Continue only on `status: "approved"` with `approved: true`.
+- If the wait window ends while the request is still open, the result is `status: "pending"` with `wait_timed_out: true`; the request stays open until `expires_at`. Continue waiting with:
+
+```powershell
+node '<skill-dir>/scripts/telegram-channel.mjs' wait-approval --id '<request-id>' --wait-seconds 300
+```
+
+- Approval texts are plain text, max 3500 characters; summarize long reports with the key decision, scope, and consequences. Keep the approved message updated (✅ / ❌ / ⌛) — the helper edits it when a decision or expiry occurs.
+- Only one poller process can run at a time because Telegram `getUpdates` and local state are shared. If a lock error appears, wait for the active poller or resume with `wait-approval`; do not delete state to bypass it. If Telegram returns HTTP 409 (webhook or another consumer active), stop and report it; do not call `deleteWebhook` unless the user explicitly asks.
+
+### 4. Receive commands and messages
+
+```powershell
+node '<skill-dir>/scripts/telegram-channel.mjs' listen --wait-seconds 0
+node '<skill-dir>/scripts/telegram-channel.mjs' listen --wait-seconds 30
+```
+
+- `--wait-seconds 0` performs one non-blocking poll. A positive value long-polls and returns as soon as an authorized message arrives or a pending approval resolves, up to the budget (`timed_out: true` if the budget ends empty).
+- Returns `messages` with `chat_id`, `user_id`, `username`, `text`, `command`, `args`, `message_id`, `date`, `update_id`; also `approvals_resolved`, `ignored_unauthorized`, and the persisted `offset`.
+- Pending approvals resolved by button/callback are reported in `approvals_resolved`. All other authorized messages that arrive during an approval wait are queued locally and returned by the next `listen`.
+- Advance the offset automatically across calls; do not manually replay old `update_id`s. Process each command according to its meaning and reply with `send`.
+
+## Workflow pattern
+
+1. Do the work; keep evidence and state accurate.
+2. `send` a concise result (or `request-approval` before a sensitive action) and include the evidence/scope the user needs.
+3. On approval, read the JSON, check `request_id`/`status`, then proceed only when approved. If rejected/expired, stop and report the outcome.
+4. Between steps, use `listen` to receive new commands or replies. Treat each returned message as a new user instruction to evaluate.
+5. Record any unresolved pending approval and state path in the final status so work can resume without losing the decision boundary.

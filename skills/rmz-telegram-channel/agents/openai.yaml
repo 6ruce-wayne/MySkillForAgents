@@ -1,0 +1,4 @@
+interface:
+  display_name: "RMZ Telegram Channel"
+  short_description: "Report results, request approval, and receive commands via Telegram bot"
+  default_prompt: "Use $rmz-telegram-channel to contact me through my Telegram bot using the workspace .env."

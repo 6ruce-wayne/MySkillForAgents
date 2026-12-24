@@ -12,6 +12,7 @@ Repository รวบรวม Custom Skills, Lifecycle Hooks และ Workflow 
 | :--- | :--- | :--- | :--- |
 | **`scope`** | Context & Workflow Guard | จัดการ Context Window (100k `/compact`, 200k บันทึก `STATUS.md` + `/clear` หรือ `/new`), เตือนเมื่อโหลด Skill > 20k tokens, บล็อกการ Read ไฟล์ > 600 บรรทัดทั้งไฟล์ในครั้งแรก (ส่งซ้ำครั้งที่ 2 ผ่าน), และบังคับอัปเดต `README.md` ก่อนจบงาน | [`skills/scope/`](./skills/scope/) |
 | **`rloop`** | SDLC Multi-Agent Loop | ลูปพัฒนาแอปครบวงจร 6 Subagents (`Planner` → `Designer` → `Developer` → `Tester` → `Deploy` → `Maintenance` → `Planner`) พร้อมส่งต่อผ่าน Git Commit, ตรวจกฎขัดแย้ง, บันทึก `AGENTS.md` เมื่อผิดซ้ำ 2 ครั้ง + Hook บล็อกอัตโนมัติ, ล็อกเทสต์ที่ fail, บังคับอนุมัติรอบแรกทีละขั้นจนกว่าจะยืนยัน Test/Hook/Rollback | [`skills/rloop/`](./skills/rloop/) |
+| **`rmz-telegram-channel`** | Telegram Bot Channel | ช่องทางติดต่อผู้ใช้ผ่าน Telegram Bot สำหรับรายงานผล/คำตอบ, ขออนุมัติด้วยปุ่ม inline หรือ `/approve` `/reject`, และรับคำสั่ง/ข้อความด้วย polling พร้อมกรองเฉพาะ user/chat ที่อนุญาต; อ่าน Token จาก `.env` เท่านั้นและไม่พิมพ์ Token ออกมา | [`skills/rmz-telegram-channel/`](./skills/rmz-telegram-channel/) |
 
 ---
 
@@ -29,16 +30,24 @@ MySkillForAgents/
     │   ├── README.md                  # เอกสารอธิบายการทำงานของ Skill "scope"
     │   └── scripts/
     │       └── scope-hook.cjs         # Hook Engine (Node.js)
-    └── rloop/
-        ├── SKILL.md                   # คำสั่งหลักของ Skill "rloop" (SDLC Loop)
-        ├── README.md                  # เอกสารอธิบายการทำงานของ Skill "rloop"
-        ├── references/
-        │   └── agents.md              # บทบาทและ System Prompt ของ 6 Subagents
-        ├── resources/
-        │   ├── templates.md           # เทมเพลต intent.md, spec.md, plan.md, state.json
-        │   └── hooks.json             # ตัวอย่างการตั้งค่า Hook ระดับโปรเจกต์
+    ├── rloop/
+    │   ├── SKILL.md                   # คำสั่งหลักของ Skill "rloop" (SDLC Loop)
+    │   ├── README.md                  # เอกสารอธิบายการทำงานของ Skill "rloop"
+    │   ├── references/
+    │   │   └── agents.md              # บทบาทและ System Prompt ของ 6 Subagents
+    │   ├── resources/
+    │   │   ├── templates.md           # เทมเพลต intent.md, spec.md, plan.md, state.json
+    │   │   └── hooks.json             # ตัวอย่างการตั้งค่า Hook ระดับโปรเจกต์
+    │   └── scripts/
+    │       └── rloop_guard.py         # Hook บล็อกกฎ 2-Strike, ล็อกเทสต์, ห้ามแตะโค้ดเฟส Maintenance
+    └── rmz-telegram-channel/
+        ├── SKILL.md                   # คำสั่งหลักของ Skill "rmz-telegram-channel"
+        ├── README.md                  # เอกสารอธิบายการทำงานและการตั้งค่า `.env`
+        ├── agents/
+        │   └── openai.yaml            # Metadata สำหรับ OpenAI/Codex skill interface
         └── scripts/
-            └── rloop_guard.py         # Hook บล็อกกฎ 2-Strike, ล็อกเทสต์, ห้ามแตะโค้ดเฟส Maintenance
+            ├── telegram-channel.mjs   # CLI helper สำหรับ send, approval, listen, discover
+            └── telegram-channel.test.mjs # ชุดทดสอบ Node.js
 ```
 
 ---
@@ -51,9 +60,10 @@ MySkillForAgents/
 # Clone repository
 git clone https://github.com/6ruce-wayne/MySkillForAgents.git
 
-# คัดลอก skills ("scope", "rloop"), rules และ hooks ไปยัง Global Config ของ Antigravity / Gemini
+# คัดลอก skills ("scope", "rloop", "rmz-telegram-channel"), rules และ hooks ไปยัง Global Config ของ Antigravity / Gemini
 cp -r MySkillForAgents/skills/scope ~/.gemini/config/skills/scope
 cp -r MySkillForAgents/skills/rloop ~/.gemini/config/skills/rloop
+cp -r MySkillForAgents/skills/rmz-telegram-channel ~/.gemini/config/skills/rmz-telegram-channel
 cp MySkillForAgents/rules/AGENTS.md ~/.gemini/config/AGENTS.md
 cp MySkillForAgents/hooks.json ~/.gemini/config/hooks.json
 ```
