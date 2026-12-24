@@ -55,7 +55,7 @@ node ".agents/skills/rmz-telegram-channel/scripts/telegram-channel.mjs" send --t
 # ขออนุมัติและรอผลสูงสุด 300 วินาที
 node ".agents/skills/rmz-telegram-channel/scripts/telegram-channel.mjs" request-approval --text "ขออนุมัติดำเนินการต่อหรือไม่?" --wait-seconds 300 --expires-seconds 3600
 
-# รอผลอนุมัติต่อจาก request_id เดิม
+# รอผลอนุมัติต่อจาก request_id เดิม (ใส่ 0 เพื่อ poll ครั้งเดียวแบบไม่บล็อก)
 node ".agents/skills/rmz-telegram-channel/scripts/telegram-channel.mjs" wait-approval --id "<request-id>" --wait-seconds 300
 
 # รับคำสั่งแบบ long-poll สูงสุด 30 วินาที
@@ -63,6 +63,34 @@ node ".agents/skills/rmz-telegram-channel/scripts/telegram-channel.mjs" listen -
 ```
 
 > ดำเนินการต่อหลังขออนุมัติเฉพาะเมื่อผลลัพธ์ JSON มี `status: "approved"` และ `approved: true` เท่านั้น — `pending`, `expired` หรือ timeout ไม่ถือเป็นการอนุมัติ
+
+## การแก้ไขปัญหาที่พบบ่อย (Troubleshooting)
+
+### กดปุ่ม Approve/Reject แล้วหมุนหรือไม่ตอบสนอง
+Telegram ส่ง callback เข้ามาในคิวแล้ว แต่ตอนนั้นไม่มี process ใดกำลัง polling อยู่ ทำให้ไม่มีคำสั่ง `answerCallbackQuery` หรือ `editMessageText` ตอบกลับ โดยมักเกิดหลังใช้ `request-approval --wait-seconds 0` ซึ่งส่งข้อความแล้วจบทันที
+
+วิธีแก้:
+1. ตรวจและประมวลผล callback ที่ค้างอยู่ด้วย:
+
+```powershell
+node ".agents/skills/rmz-telegram-channel/scripts/telegram-channel.mjs" wait-approval --id "<request-id>" --wait-seconds 10
+```
+
+หรือใช้ `--wait-seconds 0` เพื่อ poll ครั้งเดียวแบบไม่บล็อก (แก้ไขแล้วในเวอร์ชันนี้) หรือรัน `listen --wait-seconds 10` ก็ประมวลผล callback ค้างได้เช่นกัน ระบบจะตอบ callback และเปลี่ยนข้อความเป็น ✅ Approved / ❌ Rejected พร้อมลบปุ่ม
+
+2. ตรวจไฟล์ state ที่ `.tmp/telegram-channel/state.json` ในหัวข้อ `pending` / `decisions` ก่อนตัดสินใจส่งคำขอใหม่ และไม่ควรลบ state เพื่อเลี่ยงปัญหา
+3. ในการใช้งานจริงควรใช้ `request-approval --wait-seconds 300` (หรือมากกว่า) เพื่อให้ process ค้างรอและตอบสนองปุ่มได้ทันที
+
+### สถานะยังเป็น pending หลังผู้ใช้บอกว่ากดแล้ว
+- รัน `wait-approval --id "<request-id>" --wait-seconds 0` เพื่อ poll คิวอีกครั้ง
+- ตรวจว่าผู้ใช้กดปุ่มของข้อความ/request ID ที่ตรงกัน และ user/chat ID อยู่ใน allowlist
+- อย่าถือว่า pending/expired/timeout เป็นการอนุมัติ ต้องได้ `status: "approved"` และ `approved: true` เท่านั้น
+
+### Telegram ตอบ HTTP 409 จาก getUpdates
+มี webhook หรือ poller อื่นกำลัง consume update อยู่ให้หยุดและตรวจสอบก่อน อย่าเรียก `deleteWebhook` เองหากผู้ใช้ไม่ได้สั่ง และมี poller ได้เพียงตัวเดียวต่อ state directory (มี lock ป้องกัน)
+
+### Token ผิด (401) หรือยังไม่มี chat ID
+แก้ `.env` ในเครื่องเอง อย่าพิมพ์ Token ในแชตหรือรายงาน; ถ้ายังไม่รู้ chat ID ให้ส่ง `/start` ไปที่ bot แล้วรัน `discover`
 
 ## ความปลอดภัย
 

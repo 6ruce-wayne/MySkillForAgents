@@ -314,6 +314,33 @@ test('approval ignores unauthorized callbacks and accepts the authorized decisio
   assert.deepEqual(edited[0].payload.reply_markup, { inline_keyboard: [] });
 });
 
+test('waitApproval with waitSeconds 0 polls once so queued button clicks resolve immediately', async (t) => {
+  const { config, stateDir } = await createWorkspace(t);
+  const mock = createTelegramMock();
+  const pending = await requestApproval({
+    config,
+    stateDir,
+    text: 'Approve queued click?',
+    waitSeconds: 0,
+    fetchImpl: mock.fetchImpl,
+  });
+  mock.pushUpdates([approvalCallback(70, pending.request_id, 'approve')]);
+  const decision = await waitApproval({
+    config,
+    stateDir,
+    requestId: pending.request_id,
+    waitSeconds: 0,
+    fetchImpl: mock.fetchImpl,
+  });
+  assert.equal(decision.status, 'approved');
+  assert.equal(decision.approved, true);
+  const polls = mock.callsOf('getUpdates');
+  assert.equal(polls.length, 1);
+  assert.equal(polls[0].payload.timeout, 0);
+  assert.equal(mock.callsOf('answerCallbackQuery').length, 1);
+  assert.equal(mock.callsOf('editMessageText').length, 1);
+});
+
 test('approval accepts /reject command fallback only from the authorized chat', async (t) => {
   const { config, stateDir } = await createWorkspace(t);
   const mock = createTelegramMock();

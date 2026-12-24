@@ -741,8 +741,16 @@ export async function waitApproval({
     const approval = state.pending[id];
     if (!approval) throw new Error(`Unknown approval request: ${id}`);
     if (waitSeconds <= 0) {
+      const updates = await fetchUpdates(config, state.offset, 0, fetchImpl);
+      if (updates.length > 0) {
+        await processUpdates({ config, state, updates, fetchImpl, now });
+        await expirePending({ config, state, fetchImpl, now });
+      }
       await saveState(stateDir, state);
-      return pendingResult(approval, false);
+      if (state.decisions[id]) return decisionResult(state.decisions[id]);
+      const remaining = state.pending[id];
+      if (!remaining) throw new Error(`Unknown approval request: ${id}`);
+      return pendingResult(remaining, false);
     }
     return await waitLoop({
       config,
@@ -874,7 +882,7 @@ function printUsage() {
       '  request-approval --text <text> | --text-file <path>',
       '      [--wait-seconds 300] [--expires-seconds 3600] [--chat-id <id>]',
       '      Returns status approved|rejected|expired|pending; proceed only when approved=true.',
-      '  wait-approval --id <request-id> [--wait-seconds 300]',
+      '  wait-approval --id <request-id> [--wait-seconds 300]  (0 = one non-blocking poll)',
       '  listen [--wait-seconds 0]           Poll getUpdates for authorized commands/messages',
       '',
       'Options:',

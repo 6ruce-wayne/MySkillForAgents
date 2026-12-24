@@ -68,6 +68,8 @@ node '<skill-dir>/scripts/telegram-channel.mjs' request-approval --text 'ขอ�
 node '<skill-dir>/scripts/telegram-channel.mjs' wait-approval --id '<request-id>' --wait-seconds 300
 ```
 
+- With `request-approval --wait-seconds 0` the command exits after sending, so Telegram button clicks may spin until a later poller runs. `wait-approval --id '<request-id>' --wait-seconds 0` performs one non-blocking poll of queued updates (processes queued button clicks/text replies and edits the message); a positive value keeps polling. `listen` also processes queued approval callbacks. For instant button feedback in interactive use, prefer `request-approval --wait-seconds 300` (or longer).
+
 - Approval texts are plain text, max 3500 characters; summarize long reports with the key decision, scope, and consequences. Keep the approved message updated (✅ / ❌ / ⌛) — the helper edits it when a decision or expiry occurs.
 - Only one poller process can run at a time because Telegram `getUpdates` and local state are shared. If a lock error appears, wait for the active poller or resume with `wait-approval`; do not delete state to bypass it. If Telegram returns HTTP 409 (webhook or another consumer active), stop and report it; do not call `deleteWebhook` unless the user explicitly asks.
 
@@ -82,6 +84,14 @@ node '<skill-dir>/scripts/telegram-channel.mjs' listen --wait-seconds 30
 - Returns `messages` with `chat_id`, `user_id`, `username`, `text`, `command`, `args`, `message_id`, `date`, `update_id`; also `approvals_resolved`, `ignored_unauthorized`, and the persisted `offset`.
 - Pending approvals resolved by button/callback are reported in `approvals_resolved`. All other authorized messages that arrive during an approval wait are queued locally and returned by the next `listen`.
 - Advance the offset automatically across calls; do not manually replay old `update_id`s. Process each command according to its meaning and reply with `send`.
+
+## Troubleshooting
+
+- **Inline button spins or appears unresponsive after clicking:** the click was queued by Telegram, but no bot process was polling to call `answerCallbackQuery` and edit the message. This commonly happens after `request-approval --wait-seconds 0` because the process exits immediately. Run `wait-approval --id '<request-id>' --wait-seconds 10` (or `--wait-seconds 0` for one non-blocking poll, or `listen`) to consume the queued callback and update the message to ✅ / ❌. Check the saved state under `--state-dir` (`pending` / `decisions`) rather than resending a duplicate approval request.
+- **Approval still `pending` after the user says they clicked:** poll once with `wait-approval --id '<request-id>' --wait-seconds 0`; if still pending, verify they clicked the button on the matching message/request ID and that their user/chat IDs are in the allowlist. Do not treat it as approval.
+- **`status: "approved"` only after a poll:** decisions are written when the callback/command is processed, not when Telegram receives the click. Always trust the JSON result from `wait-approval`/`listen`, not the Telegram UI alone.
+- **HTTP 409 from `getUpdates`:** a webhook or another poller is consuming updates. Stop and report it; do not delete the webhook unless the user explicitly asks. Only one poller may hold the state lock at a time.
+- **Token errors (401) or missing chat ID:** fix `.env` locally; never print the token or ask the user to paste it into chat. Use `discover` after sending `/start` to the bot to find chat/user IDs.
 
 ## Workflow pattern
 
