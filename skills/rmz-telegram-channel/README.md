@@ -6,7 +6,7 @@
 
 - **รายงานผล (`send`)**: ส่งข้อความ/สรุปงาน รองรับข้อความยาวโดยแบ่ง chunk อัตโนมัติ, อ่านจาก `--text`, `--text-file` หรือ stdin, รองรับ `plain` และ `html`
 - **ขออนุมัติ (`request-approval`, `wait-approval`)**: ส่งข้อความพร้อมปุ่ม inline `✅ Approve` / `❌ Reject` หรือตอบกลับด้วย `/approve <request-id>` / `/reject <request-id>` และคืนผลเป็น JSON (`approved`, `rejected`, `expired`, `pending`)
-- **รับคำสั่ง (`listen`)**: polling แบบกำหนดเวลา รับเฉพาะข้อความจาก user/chat ที่อนุญาต, แยก `command`/`args`, เก็บ `offset` ต่อเนื่อง และเก็บข้อความที่เข้ามาระหว่างรออนุมัติไว้ใน inbox
+- **รับคำสั่ง (`listen`)**: polling แบบกำหนดเวลา รับเฉพาะข้อความจาก user/chat ที่อนุญาต, แยก `command`/`args`, เก็บ `offset` ต่อเนื่อง และเก็บข้อความที่เข้ามาระหว่างรออนุมัติไว้ใน inbox; รองรับโหมด `--until-stop` สำหรับรอรับคำสั่งต่อเนื่องจนกว่าผู้ใช้จะพิมพ์ `/stop` จาก Telegram
 - **ตรวจสอบ/ตั้งค่า (`whoami`, `discover`)**: ตรวจสอบตัวตน bot และค้นหา chat ID/user ID ล่าสุดจากข้อความที่ส่งเข้า bot
 - **State ภายในเครื่อง**: เก็บที่ `.tmp/telegram-channel/` (ไม่เก็บ Token) พร้อม lock ป้องกัน poller หลายตัวชนกัน
 
@@ -60,7 +60,23 @@ node ".agents/skills/rmz-telegram-channel/scripts/telegram-channel.mjs" wait-app
 
 # รับคำสั่งแบบ long-poll สูงสุด 30 วินาที
 node ".agents/skills/rmz-telegram-channel/scripts/telegram-channel.mjs" listen --wait-seconds 30
+
+# รอรับคำสั่งต่อเนื่องจนกว่าผู้ใช้จะพิมพ์ /stop จาก Telegram
+node ".agents/skills/rmz-telegram-channel/scripts/telegram-channel.mjs" listen --until-stop
 ```
+
+### โหมดรอรับคำสั่งต่อเนื่อง (`listen --until-stop`)
+
+```powershell
+node ".agents/skills/rmz-telegram-channel/scripts/telegram-channel.mjs" listen --until-stop
+```
+
+- long-poll `getUpdates` ต่อเนื่องครั้งละ 25 วินาทีไปเรื่อย ๆ จนกว่า user/chat ที่อนุญาตจะส่ง `/stop` (หรือ `/stop@BotUsername`) จาก Telegram
+- `/stop` จากคนที่ไม่ได้รับอนุญาตจะถูกเพิกเฉยและนับใน `ignored_unauthorized`
+- ข้อความ/คำสั่งที่เข้ามาจะถูกเก็บใน state ระหว่างรอ และประมวลผล approval callback ทันที; `/stop` จะไม่ถูกเก็บเป็นคำสั่ง
+- เมื่อได้รับ `/stop` ระบบจะพยายามตอบกลับ `🛑 หยุดรับคำสั่งจาก Telegram แล้ว`, บันทึก state และคืน JSON ที่มี `mode: "until_stop"`, `stopped: true`, `stop_request`, `stop_acknowledged`, `messages` (ข้อความ/คำสั่งทั้งหมดก่อนหยุด), `approvals_resolved`, `ignored_unauthorized`, `offset`, `started_at`, `stopped_at`
+- เป็นคำสั่งที่ค้างรอจนกว่าจะหยุด และถือ single-poller lock ตลอดเซสชัน จึงไม่ควรรัน `listen`/`request-approval`/`wait-approval` ตัวอื่นพร้อมกัน (ให้พิมพ์ `/stop` ก่อน)
+- ถ้า process ถูกขัดจังหวะก่อน `/stop` ข้อความที่ค้างจะยังอยู่ใน state และจะถูกคืนเมื่อเรียก `listen` หรือ `listen --until-stop` ครั้งถัดไป
 
 > ดำเนินการต่อหลังขออนุมัติเฉพาะเมื่อผลลัพธ์ JSON มี `status: "approved"` และ `approved: true` เท่านั้น — `pending`, `expired` หรือ timeout ไม่ถือเป็นการอนุมัติ
 

@@ -85,12 +85,27 @@ node '<skill-dir>/scripts/telegram-channel.mjs' listen --wait-seconds 30
 - Pending approvals resolved by button/callback are reported in `approvals_resolved`. All other authorized messages that arrive during an approval wait are queued locally and returned by the next `listen`.
 - Advance the offset automatically across calls; do not manually replay old `update_id`s. Process each command according to its meaning and reply with `send`.
 
+#### Continuous command mode (`--until-stop`)
+
+Use this when the user wants the bot to keep waiting for commands continuously until they stop it from Telegram:
+
+```powershell
+node '<skill-dir>/scripts/telegram-channel.mjs' listen --until-stop
+```
+
+- Keeps long-polling `getUpdates` (25-second long poll per request) indefinitely until an authorized user in an allowed chat sends exactly `/stop` (or `/stop@BotUsername`) from Telegram. Unauthorized `/stop` messages are ignored and counted in `ignored_unauthorized`.
+- Authorized command messages are queued/persisted in state as they arrive; approval button callbacks are processed immediately so the Telegram message updates without spinning. `/stop` is not stored as a command.
+- When `/stop` arrives the helper sends a best-effort confirmation (`🛑 หยุดรับคำสั่งจาก Telegram แล้ว`), persists state, and returns JSON with `mode: "until_stop"`, `stopped: true`, `stop_request` (update/message/chat/user info + timestamps), `stop_acknowledged`, `messages` (all queued messages/commands received before stop), `approvals_resolved`, `ignored_unauthorized`, `offset`, `started_at`, and `stopped_at`. Process `messages` in order after it returns.
+- A bounded `listen --wait-seconds N` also returns early with `stopped: true` and `stop_request` if `/stop` arrives during its wait instead of using the remaining budget.
+- This is a long-running command: run it where the harness can keep waiting (or in a background session) until `/stop`; it is expected to block until then. It holds the single-poller lock for the whole session, so do not run another `listen`, `wait-approval`, or `request-approval` while it is active — stop it with `/stop` first. If the process is interrupted before `/stop`, queued messages remain in state for the next `listen` to return.
+
 ## Troubleshooting
 
 - **Inline button spins or appears unresponsive after clicking:** the click was queued by Telegram, but no bot process was polling to call `answerCallbackQuery` and edit the message. This commonly happens after `request-approval --wait-seconds 0` because the process exits immediately. Run `wait-approval --id '<request-id>' --wait-seconds 10` (or `--wait-seconds 0` for one non-blocking poll, or `listen`) to consume the queued callback and update the message to ✅ / ❌. Check the saved state under `--state-dir` (`pending` / `decisions`) rather than resending a duplicate approval request.
 - **Approval still `pending` after the user says they clicked:** poll once with `wait-approval --id '<request-id>' --wait-seconds 0`; if still pending, verify they clicked the button on the matching message/request ID and that their user/chat IDs are in the allowlist. Do not treat it as approval.
 - **`status: "approved"` only after a poll:** decisions are written when the callback/command is processed, not when Telegram receives the click. Always trust the JSON result from `wait-approval`/`listen`, not the Telegram UI alone.
 - **HTTP 409 from `getUpdates`:** a webhook or another poller is consuming updates. Stop and report it; do not delete the webhook unless the user explicitly asks. Only one poller may hold the state lock at a time.
+- **Continuous listener will not stop:** only an authorized user/chat sending exact `/stop` (or `/stop@BotUsername`) ends `listen --until-stop`; check `ignored_unauthorized` and the allowlist. If the process was interrupted, its PID-based lock becomes stale and can be reclaimed on the next run.
 - **Token errors (401) or missing chat ID:** fix `.env` locally; never print the token or ask the user to paste it into chat. Use `discover` after sending `/start` to the bot to find chat/user IDs.
 
 ## Workflow pattern
@@ -98,5 +113,5 @@ node '<skill-dir>/scripts/telegram-channel.mjs' listen --wait-seconds 30
 1. Do the work; keep evidence and state accurate.
 2. `send` a concise result (or `request-approval` before a sensitive action) and include the evidence/scope the user needs.
 3. On approval, read the JSON, check `request_id`/`status`, then proceed only when approved. If rejected/expired, stop and report the outcome.
-4. Between steps, use `listen` to receive new commands or replies. Treat each returned message as a new user instruction to evaluate.
+4. Between steps, use `listen` to receive new commands or replies. Treat each returned message as a new user instruction to evaluate. When the user asks to stay listening continuously (e.g. “รอรับคำสั่งจาก Telegram จนกว่าจะพิมพ์ /stop”), run `listen --until-stop` and process the returned `messages` after the user sends `/stop`.
 5. Record any unresolved pending approval and state path in the final status so work can resume without losing the decision boundary.

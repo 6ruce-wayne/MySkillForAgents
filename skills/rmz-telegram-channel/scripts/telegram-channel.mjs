@@ -422,9 +422,17 @@ async function answerCallback(config, callbackQueryId, text, fetchImpl) {
   }
 }
 
-async function processUpdates({ config, state, updates, fetchImpl, now }) {
+async function processUpdates({
+  config,
+  state,
+  updates,
+  fetchImpl,
+  now,
+  stopOnCommand = false,
+}) {
   const resolved = [];
   let ignoredUnauthorized = 0;
+  let stopRequest = null;
   for (const update of updates) {
     if (!update || !Number.isInteger(update.update_id)) continue;
     state.offset = Math.max(state.offset, update.update_id + 1);
@@ -491,6 +499,24 @@ async function processUpdates({ config, state, updates, fetchImpl, now }) {
             ? message.caption
             : '';
       const trimmed = text.trim();
+      if (stopOnCommand && /^\/stop(?:@[A-Za-z0-9_]+)?$/i.test(trimmed)) {
+        if (!stopRequest) {
+          stopRequest = {
+            update_id: update.update_id,
+            message_id: message.message_id ?? null,
+            chat_id: chatId,
+            user_id: userId,
+            username: message.from?.username ?? null,
+            command: '/stop',
+            text: trimmed,
+            date: Number.isFinite(message.date)
+              ? new Date(message.date * 1000).toISOString()
+              : null,
+            received_at: new Date(now()).toISOString(),
+          };
+        }
+        continue;
+      }
       const approvalCommand = parseApprovalCommand(trimmed);
       if (approvalCommand) {
         const approval = state.pending[approvalCommand.requestId];
@@ -544,7 +570,7 @@ async function processUpdates({ config, state, updates, fetchImpl, now }) {
   if (state.inbox.length > maxInboxLength) {
     state.inbox.splice(0, state.inbox.length - maxInboxLength);
   }
-  return { resolved, ignoredUnauthorized };
+  return { resolved, ignoredUnauthorized, stopRequest };
 }
 
 async function fetchUpdates(config, offset, timeoutSeconds, fetchImpl) {
@@ -767,10 +793,29 @@ export async function waitApproval({
   }
 }
 
+async function acknowledgeStop(config, chatId, fetchImpl) {
+  try {
+    await callApi(
+      config,
+      'sendMessage',
+      {
+        chat_id: chatId,
+        text: '🛑 หยุดรับคำสั่งจาก Telegram แล้ว',
+        disable_web_page_preview: true,
+      },
+      { fetchImpl },
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function listen({
   config,
   stateDir = path.join('.tmp', 'telegram-channel'),
   waitSeconds = 0,
+  untilStop = false,
   fetchImpl = fetch,
   now = Date.now,
   sleepImpl = sleep,
@@ -791,19 +836,60 @@ export async function listen({
     let ignoredUnauthorized = 0;
     let messages = state.inbox.splice(0, state.inbox.length);
     let timedOut = false;
+    let stopRequest = null;
 
-    const processBatch = async (updates) => {
-      const processed = await processUpdates({ config, state, updates, fetchImpl, now });
+    const processBatch = async (updates, stopOnCommand = false) => {
+      const processed = await processUpdates({
+        config,
+        state,
+        updates,
+        fetchImpl,
+        now,
+        stopOnCommand,
+      });
       ignoredUnauthorized += processed.ignoredUnauthorized;
       resolved.push(...processed.resolved);
+      if (processed.stopRequest && !stopRequest) stopRequest = processed.stopRequest;
       return processed;
     };
+
+    if (untilStop) {
+      const startedAt = new Date(now()).toISOString();
+      while (!stopRequest) {
+        const updates = await fetchUpdates(config, state.offset, 25, fetchImpl);
+        if (updates.length > 0) {
+          await processBatch(updates, true);
+          await saveState(stateDir, state);
+        }
+      }
+      const stopAcknowledged = await acknowledgeStop(
+        config,
+        stopRequest.chat_id,
+        fetchImpl,
+      );
+      messages.push(...state.inbox.splice(0, state.inbox.length));
+      await saveState(stateDir, state);
+      return {
+        ok: true,
+        mode: 'until_stop',
+        stopped: true,
+        stop_request: stopRequest,
+        stop_acknowledged: stopAcknowledged,
+        messages,
+        approvals_resolved: resolved,
+        ignored_unauthorized: ignoredUnauthorized,
+        offset: state.offset,
+        timed_out: false,
+        started_at: startedAt,
+        stopped_at: new Date(now()).toISOString(),
+      };
+    }
 
     if (messages.length === 0) {
       if (waitSeconds === 0) {
         const updates = await fetchUpdates(config, state.offset, 0, fetchImpl);
         if (updates.length > 0) {
-          await processBatch(updates);
+          await processBatch(updates, true);
           messages = state.inbox.splice(0, state.inbox.length);
         }
       } else {
@@ -818,10 +904,10 @@ export async function listen({
           const updates = await fetchUpdates(config, state.offset, pollTimeout, fetchImpl);
           let resolvedHere = 0;
           if (updates.length > 0) {
-            const processed = await processBatch(updates);
+            const processed = await processBatch(updates, true);
             resolvedHere = processed.resolved.length;
             messages = state.inbox.splice(0, state.inbox.length);
-            if (messages.length > 0 || resolvedHere > 0) break;
+            if (stopRequest || messages.length > 0 || resolvedHere > 0) break;
           }
           if (pollTimeout === 0) {
             const left = deadline - now();
@@ -830,15 +916,24 @@ export async function listen({
         }
       }
     }
+    const stopAcknowledged = stopRequest
+      ? await acknowledgeStop(config, stopRequest.chat_id, fetchImpl)
+      : false;
     await saveState(stateDir, state);
-    return {
+    const result = {
       ok: true,
       messages,
       approvals_resolved: resolved,
       ignored_unauthorized: ignoredUnauthorized,
       offset: state.offset,
       timed_out: timedOut,
+      stopped: Boolean(stopRequest),
     };
+    if (stopRequest) {
+      result.stop_request = stopRequest;
+      result.stop_acknowledged = stopAcknowledged;
+    }
+    return result;
   } finally {
     await release();
   }
@@ -884,6 +979,7 @@ function printUsage() {
       '      Returns status approved|rejected|expired|pending; proceed only when approved=true.',
       '  wait-approval --id <request-id> [--wait-seconds 300]  (0 = one non-blocking poll)',
       '  listen [--wait-seconds 0]           Poll getUpdates for authorized commands/messages',
+      '  listen --until-stop                 Keep polling until authorized user sends /stop',
       '',
       'Options:',
       '  --env <path>                        Environment file (default .env)',
@@ -910,6 +1006,7 @@ async function main(argv = process.argv.slice(2)) {
       format: { type: 'string', default: 'plain' },
       'wait-seconds': { type: 'string' },
       'expires-seconds': { type: 'string' },
+      'until-stop': { type: 'boolean', default: false },
       id: { type: 'string' },
       limit: { type: 'string' },
       help: { type: 'boolean', default: false },
@@ -970,6 +1067,7 @@ async function main(argv = process.argv.slice(2)) {
       result = await listen({
         config,
         stateDir,
+        untilStop: values['until-stop'],
         waitSeconds: parseSeconds(values['wait-seconds'], '--wait-seconds', { defaultValue: 0 }),
       });
       break;

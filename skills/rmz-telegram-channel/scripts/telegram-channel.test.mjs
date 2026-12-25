@@ -506,6 +506,147 @@ test('listen long-poll returns as soon as an authorized message arrives', async 
   assert.equal(mock.callsOf('getUpdates').length, 2);
 });
 
+test('listen --until-stop receives commands continuously until authorized /stop', async (t) => {
+  const { config, stateDir } = await createWorkspace(t);
+  const mock = createTelegramMock();
+  mock.pushUpdates(
+    [textUpdate(80, '/status'), textUpdate(81, 'second command')],
+    [textUpdate(82, '/stop')],
+  );
+  const result = await listen({
+    config,
+    stateDir,
+    untilStop: true,
+    fetchImpl: mock.fetchImpl,
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.mode, 'until_stop');
+  assert.equal(result.stopped, true);
+  assert.equal(result.stop_request.update_id, 82);
+  assert.equal(result.stop_request.command, '/stop');
+  assert.equal(result.stop_request.chat_id, chatId);
+  assert.equal(result.messages.length, 2);
+  assert.equal(result.messages[0].command, '/status');
+  assert.equal(result.messages[1].text, 'second command');
+  assert.equal(result.offset, 83);
+  assert.equal(result.timed_out, false);
+  assert.equal(result.stop_acknowledged, true);
+  const sends = mock.callsOf('sendMessage');
+  assert.equal(sends.length, 1);
+  assert.equal(sends[0].payload.chat_id, chatId);
+  assert.match(sends[0].payload.text, /หยุดรับคำสั่ง/);
+  const polls = mock.callsOf('getUpdates');
+  assert.equal(polls.length, 2);
+  assert.equal(polls[0].payload.offset, 0);
+  assert.equal(polls[0].payload.timeout, 25);
+  assert.equal(polls[1].payload.offset, 82);
+  const state = JSON.parse(
+    await fs.readFile(path.join(stateDir, 'state.json'), 'utf8'),
+  );
+  assert.equal(state.inbox.length, 0);
+  assert.equal(state.offset, 83);
+});
+
+test('listen --until-stop ignores unauthorized /stop and keeps waiting', async (t) => {
+  const { config, stateDir } = await createWorkspace(t);
+  const mock = createTelegramMock();
+  mock.pushUpdates(
+    [textUpdate(90, '/stop', { fromId: 999999 })],
+    [textUpdate(91, '/stop@rmz_test_bot')],
+  );
+  const result = await listen({
+    config,
+    stateDir,
+    untilStop: true,
+    fetchImpl: mock.fetchImpl,
+  });
+  assert.equal(result.stopped, true);
+  assert.equal(result.stop_request.update_id, 91);
+  assert.equal(result.ignored_unauthorized, 1);
+  assert.equal(result.messages.length, 0);
+  assert.equal(result.offset, 92);
+});
+
+test('listen --until-stop resolves approval callbacks before stopping on /stop', async (t) => {
+  const { config, stateDir } = await createWorkspace(t);
+  const mock = createTelegramMock();
+  const pending = await requestApproval({
+    config,
+    stateDir,
+    text: 'Approve while continuously listening?',
+    waitSeconds: 0,
+    fetchImpl: mock.fetchImpl,
+  });
+  mock.pushUpdates(
+    [approvalCallback(95, pending.request_id, 'approve')],
+    [textUpdate(96, '/stop')],
+  );
+  const result = await listen({
+    config,
+    stateDir,
+    untilStop: true,
+    fetchImpl: mock.fetchImpl,
+  });
+  assert.equal(result.stopped, true);
+  assert.equal(result.stop_request.update_id, 96);
+  assert.equal(result.approvals_resolved.length, 1);
+  assert.equal(result.approvals_resolved[0].request_id, pending.request_id);
+  assert.equal(result.approvals_resolved[0].status, 'approved');
+  assert.equal(result.messages.length, 0);
+  assert.equal(mock.callsOf('answerCallbackQuery').length, 1);
+  assert.equal(mock.callsOf('editMessageText').length, 1);
+});
+
+test('bounded listen stops early when authorized /stop arrives', async (t) => {
+  const { config, stateDir } = await createWorkspace(t);
+  const mock = createTelegramMock();
+  mock.pushUpdates([textUpdate(100, '/stop')]);
+  const result = await listen({
+    config,
+    stateDir,
+    waitSeconds: 10,
+    fetchImpl: mock.fetchImpl,
+  });
+  assert.equal(result.stopped, true);
+  assert.equal(result.timed_out, false);
+  assert.equal(result.stop_request.update_id, 100);
+  assert.equal(result.messages.length, 0);
+  assert.equal(mock.callsOf('getUpdates').length, 1);
+});
+
+test('listen --until-stop with pre-existing inbox returns queued messages at stop', async (t) => {
+  const { config, stateDir } = await createWorkspace(t);
+  const mock = createTelegramMock();
+  const pending = await requestApproval({
+    config,
+    stateDir,
+    text: 'Approve before continuous listen?',
+    waitSeconds: 0,
+    fetchImpl: mock.fetchImpl,
+  });
+  mock.pushUpdates([
+    approvalCallback(110, pending.request_id, 'approve'),
+    textUpdate(111, '/queued'),
+  ]);
+  await waitApproval({
+    config,
+    stateDir,
+    requestId: pending.request_id,
+    waitSeconds: 5,
+    fetchImpl: mock.fetchImpl,
+  });
+  mock.pushUpdates([textUpdate(112, '/stop')]);
+  const result = await listen({
+    config,
+    stateDir,
+    untilStop: true,
+    fetchImpl: mock.fetchImpl,
+  });
+  assert.equal(result.stopped, true);
+  assert.equal(result.messages.length, 1);
+  assert.equal(result.messages[0].command, '/queued');
+});
+
 test('discover lists recent chats without acknowledging updates', async (t) => {
   const { config, stateDir } = await createWorkspace(t);
   const mock = createTelegramMock();
