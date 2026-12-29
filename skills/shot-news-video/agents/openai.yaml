@@ -1,0 +1,4 @@
+interface:
+  display_name: "Shot News Video"
+  short_description: "End-to-end 9:16 58s historical news 2.5D torn-paper collage video workflow with pan-paper-collage-news and ElevenLabs Thai VO"
+  default_prompt: "Use $shot-news-video to search 'ข่าวดังวันนี้ในอดีต', recommend 10 legally safe topics, fact-check and draft a 4-5 scene script for approval, synthesize Thai VO via ElevenLabs from .env, build a 58s 9:16 pan-paper-collage-news video mastered at -14 LUFS, and verify with selftest and contact-sheet."

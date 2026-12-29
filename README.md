@@ -15,6 +15,7 @@ Repository รวบรวม Custom Skills, Lifecycle Hooks และ Workflow 
 | **`rmz-telegram-channel`** | Telegram Bot Channel | ช่องทางติดต่อผู้ใช้ผ่าน Telegram Bot สำหรับรายงานผล/คำตอบ, ขออนุมัติด้วยปุ่ม inline หรือ `/approve` `/reject`, และรับคำสั่ง/ข้อความด้วย polling พร้อมกรองเฉพาะ user/chat ที่อนุญาต; อ่าน Token จาก `.env` เท่านั้นและไม่พิมพ์ Token ออกมา | [`skills/rmz-telegram-channel/`](./skills/rmz-telegram-channel/) |
 | **`sap-byd-data-extraction`** | SAP Business ByDesign Data Extraction | สร้าง/ตรวจสอบ/ดาวน์โหลด SAP ByDesign WoC Data Extraction runs จาก Excel Checklist: กรอก New Extraction Run, `Activate and Run`, poll `Extraction Status` ทุก 5 นาที, ดาวน์โหลดไฟล์ `.xml.ZIP` แบบ flat ชื่อเดิม, คำนวณขนาด/เวลา/SHA-256 และอัปเดต Checklist พร้อม approval gates และ helper scripts | [`skills/sap-byd-data-extraction/`](./skills/sap-byd-data-extraction/) |
 | **`shot-cartoon-video`** | Video Production / Storytelling | ผลิตวิดีโอเล่าเรื่องไวรัลครบวงจร (Long-Form 10–14 นาที & Short-Form YT Shorts / FB Reels / Micro-Loop) ด้วย ElevenLabs (`eleven_v4`, `th` จาก `.env`) + `/lemo-opuscar` สไตล์ `Sci-Fi Sitcom Toon` (`scifi-toon`) พร้อมตัวละครออริจินัลเฉพาะตอน, ระบบกันหัวข้อซ้ำ, ซับไตเติลไทยฝังในคลิป, และ Metadata/Pinned Comment/Thumbnail | [`skills/shot-cartoon-video/`](./skills/shot-cartoon-video/) |
+| **`shot-news-video`** | Video Production / Historical News | ผลิตคลิปข่าวสั้นแนวตั้ง 9:16 (1080×1920, 30fps, ค่าเริ่มต้น 58 วินาที) "ข่าวดังวันนี้ในอดีต" ด้วย `pan-paper-collage-news` (กระดาษหนังสือพิมพ์ฉีก 2.5D, เทปแปะ, ลูกศร/วงกลมหมึกแดง, ตัวเลขวิ่ง, ใบเสร็จต้นทุน, ฟิล์มเกรน 35mm): ค้น Google, คัดกรองความเสี่ยงทางกฎหมาย 10 หัวข้อ, Fact-Check, บท 4–5 ฉากพร้อม approval gate, เสียงพากย์ไทย ElevenLabs (`.env`) มาสเตอร์ −14 LUFS, ซับไทย `Kanit` ไร้กล่องดำใน Safe Zone และ `selftest` + `contact-sheet` QA | [`skills/shot-news-video/`](./skills/shot-news-video/) |
 
 ---
 
@@ -63,10 +64,18 @@ MySkillForAgents/
     │       ├── file_metadata.py       # ขนาด/เวลา/SHA-256/ตรวจ ZIP + note
     │       ├── sap_browser.py         # Helper เปิด browser/login ผ่าน .env (optional)
     │       └── test_skill_tools.py    # Unit tests
-    └── shot-cartoon-video/
-        ├── SKILL.md                   # คำสั่งหลักของ Skill "shot-cartoon-video"
+    ├── shot-cartoon-video/
+    │   ├── SKILL.md                   # คำสั่งหลักของ Skill "shot-cartoon-video"
+    │   ├── README.md                  # เอกสารอธิบายขั้นตอนและการตั้งค่า `.env`
+    │   ├── completed_topics.md        # ทะเบียนหัวข้อที่ทำไปแล้วสำหรับป้องกันซ้ำ (template ว่าง)
+    │   └── agents/
+    │       └── openai.yaml            # Metadata สำหรับ OpenAI/Codex skill interface
+    └── shot-news-video/
+        ├── SKILL.md                   # คำสั่งหลักของ Skill "shot-news-video"
         ├── README.md                  # เอกสารอธิบายขั้นตอนและการตั้งค่า `.env`
         ├── completed_topics.md        # ทะเบียนหัวข้อที่ทำไปแล้วสำหรับป้องกันซ้ำ (template ว่าง)
+        ├── references/
+        │   └── spec-58s-template.json # เทมเพลตสเปก 5 ฉาก 58 วินาทีสำหรับ pan-paper-collage-news
         └── agents/
             └── openai.yaml            # Metadata สำหรับ OpenAI/Codex skill interface
 ```
@@ -81,12 +90,13 @@ MySkillForAgents/
 # Clone repository
 git clone https://github.com/6ruce-wayne/MySkillForAgents.git
 
-# คัดลอก skills ("scope", "rloop", "rmz-telegram-channel", "sap-byd-data-extraction", "shot-cartoon-video"), rules และ hooks ไปยัง Global Config ของ Antigravity / Gemini
+# คัดลอก skills ("scope", "rloop", "rmz-telegram-channel", "sap-byd-data-extraction", "shot-cartoon-video", "shot-news-video"), rules และ hooks ไปยัง Global Config ของ Antigravity / Gemini
 cp -r MySkillForAgents/skills/scope ~/.gemini/config/skills/scope
 cp -r MySkillForAgents/skills/rloop ~/.gemini/config/skills/rloop
 cp -r MySkillForAgents/skills/rmz-telegram-channel ~/.gemini/config/skills/rmz-telegram-channel
 cp -r MySkillForAgents/skills/sap-byd-data-extraction ~/.gemini/config/skills/sap-byd-data-extraction
 cp -r MySkillForAgents/skills/shot-cartoon-video ~/.gemini/config/skills/shot-cartoon-video
+cp -r MySkillForAgents/skills/shot-news-video ~/.gemini/config/skills/shot-news-video
 cp MySkillForAgents/rules/AGENTS.md ~/.gemini/config/AGENTS.md
 cp MySkillForAgents/hooks.json ~/.gemini/config/hooks.json
 ```

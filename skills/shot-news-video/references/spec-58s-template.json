@@ -1,0 +1,241 @@
+{
+  "project": {
+    "slug": "replace-with-episode-slug",
+    "title": "[หัวข้อข่าวดังวันนี้ในอดีต]",
+    "historical_date": "YYYY-MM-DD",
+    "thai_date_label": "วันนี้ในอดีต · DD เดือน YYYY",
+    "engine": "pan-paper-collage-news",
+    "duration_sec": 58,
+    "loop_seamless": true
+  },
+  "video": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "full_bleed": true,
+    "aspect_ratio": "9:16",
+    "film_grain_35mm": {
+      "enabled": true,
+      "intensity": 0.14
+    },
+    "paper_collage": {
+      "enabled": true,
+      "parallax_2_5d": true,
+      "torn_edges": true,
+      "drop_shadow": true,
+      "masking_tape": true,
+      "transition": "paper_rip"
+    }
+  },
+  "safe_zone": {
+    "top_px": 270,
+    "bottom_px": 1248,
+    "left_px": 80,
+    "right_px": 879
+  },
+  "subtitles": {
+    "enabled": true,
+    "font_family": "Kanit",
+    "font_weights": ["Medium", "SemiBold", "Bold", "ExtraBold"],
+    "line_height": 1.42,
+    "overflow": "visible",
+    "box_style": "none",
+    "stroke_enabled": true,
+    "stroke_color": "#111111",
+    "text_color": "#FFFFFF",
+    "highlight_color": "#E63946",
+    "max_lines": 2,
+    "kinetic": true
+  },
+  "voiceover": {
+    "provider": "elevenlabs",
+    "api_key_env": "ELEVENLABS_API_KEY",
+    "voice_id_env": "ELEVENLABS_VOICE_ID",
+    "model_id_env": "ELEVENLABS_MODEL_ID",
+    "model_fallback": "eleven_v3",
+    "language_code_env": "ELEVENLABS_LANGUAGE_CODE",
+    "language_code": "th",
+    "output_format": "mp3_44100_128",
+    "use_timestamps_endpoint": true,
+    "max_tempo_adjust": 1.12,
+    "forbidden_providers": ["edge-tts", "eleven_multilingual_v2"]
+  },
+  "audio": {
+    "target_lufs": -14.0,
+    "true_peak_dbtp": -1.0,
+    "lra": 11,
+    "two_pass_loudnorm": true,
+    "bgm": {
+      "style": "urgent-news-documentary",
+      "ducking_under_vo": true,
+      "base_gain_db": -18,
+      "ducked_gain_db": -26
+    },
+    "sfx": {
+      "paper_rip": true,
+      "red_stamp_thud": true,
+      "whoosh": true,
+      "stat_counter_tick": true
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene_1_hook",
+      "stage": "Hook",
+      "start_sec": 0.0,
+      "end_sec": 5.0,
+      "editorial_image": "assets/scenes/01_hook.jpg",
+      "narration": "[ประโยคเปิดช็อก/ตัวเลขหักมุมทันที ไร้คำทักทาย]",
+      "captions": [
+        { "start_sec": 0.0, "end_sec": 2.5, "text": "[บรรทัดซับสั้น 1]" },
+        { "start_sec": 2.5, "end_sec": 5.0, "text": "[บรรทัดซับสั้น 2]" }
+      ],
+      "collage_layers": {
+        "torn_clipping": true,
+        "masking_tape": true,
+        "red_ink_arrow": true,
+        "red_ink_circle": true,
+        "red_stamp": { "enabled": true, "text": "BREAKDOWN", "at_sec": 0.4 }
+      },
+      "stat_counter": null,
+      "receipt": null,
+      "sfx": ["paper_rip", "red_stamp_thud"]
+    },
+    {
+      "id": "scene_2_context",
+      "stage": "Context & Stakes",
+      "start_sec": 5.0,
+      "end_sec": 18.0,
+      "editorial_image": "assets/scenes/02_context.jpg",
+      "narration": "[ปูปีเกิดเหตุ สถานที่ เบื้องหลัง และเดิมพันที่สูงลิบ]",
+      "captions": [
+        { "start_sec": 5.0, "end_sec": 9.5, "text": "[ซับฉาก 2 ช่วงต้น]" },
+        { "start_sec": 9.5, "end_sec": 14.0, "text": "[ซับฉาก 2 ช่วงกลาง]" },
+        { "start_sec": 14.0, "end_sec": 18.0, "text": "[ซับฉาก 2 ช่วงท้าย]" }
+      ],
+      "collage_layers": {
+        "torn_clipping": true,
+        "masking_tape": true,
+        "red_ink_arrow": true,
+        "red_ink_circle": false,
+        "red_stamp": { "enabled": false, "text": "", "at_sec": 0.0 }
+      },
+      "stat_counter": {
+        "enabled": true,
+        "label": "[ปี / ตัวเลขบริบทที่ผ่าน Fact-Check]",
+        "from_value": 0,
+        "to_value": 100,
+        "unit": "",
+        "start_sec": 8.0,
+        "duration_sec": 1.8
+      },
+      "receipt": null,
+      "sfx": ["paper_rip", "whoosh"]
+    },
+    {
+      "id": "scene_3_escalation",
+      "stage": "Escalation & Twist",
+      "start_sec": 18.0,
+      "end_sec": 36.0,
+      "editorial_image": "assets/scenes/03_escalation.jpg",
+      "narration": "[จุดพลิกผัน วิกฤตทวีความรุนแรง ตัวเลขความเสียหายและต้นทุนที่แท้จริง]",
+      "captions": [
+        { "start_sec": 18.0, "end_sec": 24.0, "text": "[ซับฉาก 3 ช่วงต้น]" },
+        { "start_sec": 24.0, "end_sec": 30.0, "text": "[ซับฉาก 3 ช่วงกลาง]" },
+        { "start_sec": 30.0, "end_sec": 36.0, "text": "[ซับฉาก 3 ช่วงท้าย]" }
+      ],
+      "collage_layers": {
+        "torn_clipping": true,
+        "masking_tape": true,
+        "red_ink_arrow": true,
+        "red_ink_circle": true,
+        "red_stamp": { "enabled": true, "text": "CRITICAL", "at_sec": 26.5 }
+      },
+      "stat_counter": {
+        "enabled": true,
+        "label": "[ตัวเลขสถิติหลักที่ผ่าน Fact-Check]",
+        "from_value": 0,
+        "to_value": 1000,
+        "unit": "[หน่วย]",
+        "start_sec": 20.0,
+        "duration_sec": 2.4
+      },
+      "receipt": {
+        "enabled": true,
+        "title": "COST RECEIPT",
+        "items": [
+          { "label": "[รายการต้นทุน 1]", "value": "[ตัวเลข]" },
+          { "label": "[รายการต้นทุน 2]", "value": "[ตัวเลข]" }
+        ],
+        "total_label": "TOTAL",
+        "total_value": "[ยอดรวมที่ยืนยันแล้ว]",
+        "show_at_sec": 28.0
+      },
+      "sfx": ["paper_rip", "stat_counter_tick", "red_stamp_thud"]
+    },
+    {
+      "id": "scene_4_aftermath",
+      "stage": "Aftermath / Impact",
+      "start_sec": 36.0,
+      "end_sec": 51.0,
+      "editorial_image": "assets/scenes/04_aftermath.jpg",
+      "narration": "[ผลลัพธ์หลังเหตุการณ์ บทเรียน และผลกระทบที่ยังอยู่จนถึงปัจจุบัน]",
+      "captions": [
+        { "start_sec": 36.0, "end_sec": 41.0, "text": "[ซับฉาก 4 ช่วงต้น]" },
+        { "start_sec": 41.0, "end_sec": 46.0, "text": "[ซับฉาก 4 ช่วงกลาง]" },
+        { "start_sec": 46.0, "end_sec": 51.0, "text": "[ซับฉาก 4 ช่วงท้าย]" }
+      ],
+      "collage_layers": {
+        "torn_clipping": true,
+        "masking_tape": true,
+        "red_ink_arrow": true,
+        "red_ink_circle": true,
+        "red_stamp": { "enabled": true, "text": "HISTORY", "at_sec": 44.0 }
+      },
+      "stat_counter": null,
+      "receipt": null,
+      "sfx": ["paper_rip", "red_stamp_thud"]
+    },
+    {
+      "id": "scene_5_loop_bridge",
+      "stage": "Seamless Loop Bridge",
+      "start_sec": 51.0,
+      "end_sec": 58.0,
+      "editorial_image": "assets/scenes/05_loop.jpg",
+      "narration": "[ประโยคเชื่อมกลับไปต่อกับประโยคแรกของฉากที่ 1 แบบไร้รอยต่อ]",
+      "captions": [
+        { "start_sec": 51.0, "end_sec": 54.5, "text": "[ซับฉาก 5 ช่วงต้น]" },
+        { "start_sec": 54.5, "end_sec": 58.0, "text": "[ประโยคเชื่อมเข้า Hook]" }
+      ],
+      "collage_layers": {
+        "torn_clipping": true,
+        "masking_tape": true,
+        "red_ink_arrow": false,
+        "red_ink_circle": true,
+        "red_stamp": { "enabled": false, "text": "", "at_sec": 0.0 }
+      },
+      "stat_counter": null,
+      "receipt": null,
+      "sfx": ["whoosh", "paper_rip"]
+    }
+  ],
+  "qa": {
+    "contact_sheet": {
+      "enabled": true,
+      "grid": "3x2",
+      "sample_sec": [2.0, 11.0, 22.0, 31.0, 44.0, 55.0],
+      "output_file": "contact-sheet.jpg"
+    },
+    "output_video": "clip.mp4",
+    "verify_ffprobe": true,
+    "verify_loudness": true,
+    "verify_safe_zone": true
+  },
+  "fact_check_sources": [
+    {
+      "claim": "[ประเด็นหรือตัวเลขที่อ้างอิง]",
+      "source_1_url": "https://example.com/source-1",
+      "source_2_url": "https://example.com/source-2"
+    }
+  ]
+}
