@@ -1,0 +1,4 @@
+interface:
+  display_name: "Shot Cartoon Video"
+  short_description: "End-to-end Sci-Fi Sitcom Toon viral storytelling video production workflow with ElevenLabs Thai VO and Lemo-Opuscar"
+  default_prompt: "Use $shot-cartoon-video to generate viral storytelling topics, write VO scripts, synthesize Thai voiceover via ElevenLabs from .env, and render Sci-Fi Sitcom Toon videos with Lemo-Opuscar."
