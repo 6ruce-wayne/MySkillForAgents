@@ -28,6 +28,7 @@ description: >-
 | **Visual Engine** | `pan-paper-collage-news` (2.5D Torn-Paper Newspaper Collage + 35mm Film Grain) |
 | **Voiceover (Mandatory)** | เสียงพากย์ไทยของผู้ใช้ผ่าน **ElevenLabs API** (`ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL_ID`, `ELEVENLABS_LANGUAGE_CODE=th`, อ่านคีย์จาก `.env`) |
 | **Audio Master** | Voiceover + News BGM (ducked) + SFX ฉีกกระดาษ/ตราปั๊ม/Whoosh มาสเตอร์ **`−14 LUFS`** (True Peak `<= −1.0 dBTP`) |
+| **Watermark Logo** | [`assets/logo-watermark.png`](./assets/logo-watermark.png) (`Paper News ข่าวดังในอดีต`) · มุมล่างขวาทุกคลิป · กว้าง ~`175px` · `right: 36px`, `bottom: 44px` · `opacity: 0.78` + soft light halo อ่านชัดทุกพื้นหลัง |
 | **Subtitles** | ฟอนต์ `Kanit` (`line-height >= 1.40`, `overflow: visible`) **ไร้กล่องดำทึบ** อยู่ใน Safe Zone 9:16 |
 | **Approval Gates** | 2 จุดบังคับ: (1) เลือกหัวข้อจาก 10 ตัวเลือก · (2) อนุมัติบทพากย์ก่อนสร้างเสียงและเรนเดอร์ |
 
@@ -119,6 +120,7 @@ description: >-
    - **ใบเสร็จต้นทุน** (torn cost/impact receipt) สรุปต้นทุนความเสียหาย/ผลกระทบทางการเงินหรือประวัติศาสตร์
    - **ตราปั๊มหมึกแดง** (red ink stamp) + เอฟเฟกต์ **ฉีกกระดาษเปลี่ยนฉาก** (paper-rip transition)
    - **ฟิล์มเกรน 35mm** คลุมทั้งคลิปเพื่อความเป็นสารคดีร่วมสมัย
+   - **โลโก้ลายน้ำประจำช่อง (Bottom-Right Watermark):** แสดงไฟล์ [`assets/logo-watermark.png`](./assets/logo-watermark.png) (`Paper News ข่าวดังในอดีต`) มุมล่างขวาของทุกคลิปทุกฉาก (`right: 36px`, `bottom: 44px`, กว้าง ~`175px`, `opacity: 0.78`, soft light halo) โดยไม่ทับซ้อนซับไตเติลใน Safe Zone
 4. **กฎซับไตเติลและ Safe Zone 9:16:**
    - **Safe Zone:** ขอบบน `y >= 270px` (≥ 14%) · ขอบล่าง `y <= 1248px` (≥ 35%) · ขอบซ้าย `x >= 80px` (≥ 7.4%) · ขอบขวา `x <= 879px` (≥ 18.6%)
    - **ฟอนต์ไทย:** `Kanit` (`Medium` / `SemiBold` / `Bold` / `ExtraBold`) · `line-height >= 1.40` · `overflow: visible` (สระบน/วรรณยุกต์/สระล่างต้องไม่โดนตัด)
@@ -135,7 +137,7 @@ description: >-
   - `ELEVENLABS_VOICE_ID` (อ่านจาก `.env` — Voice ID ของคุณ)
   - `ELEVENLABS_MODEL_ID` (ค่าเริ่มต้น: `eleven_v4`; fallback เป็น `eleven_v3` เฉพาะเมื่อ API หรือ pipeline ไม่รองรับ `eleven_v4`)
   - `ELEVENLABS_LANGUAGE_CODE` (`th`)
-- Endpoint แนะนำ:
+- Endpoint แนะนำ (เรียกผ่าน `scripts/generate_vo.py --text-file <vo_script.txt> --out-dir <slug>/audio --workspace-root .`):
   `POST https://api.elevenlabs.io/v1/text-to-speech/{ELEVENLABS_VOICE_ID}/with-timestamps?output_format=mp3_44100_128`
   (หากไม่รองรับ ให้ fallback ไปที่ `POST https://api.elevenlabs.io/v1/text-to-speech/{ELEVENLABS_VOICE_ID}?output_format=mp3_44100_128`)
 - **ข้อห้ามเด็ดขาด:**
@@ -155,12 +157,12 @@ description: >-
 
 1. **รัน `selftest` ก่อนบิลด์จริง:**
    ```bash
-   python3 ~/.gemini/config/skills/pan-paper-collage-news/scripts/selftest.py
+   python3 scripts/selftest.py
    ```
-   (บน Windows ใช้ `python` แทน `python3` หากจำเป็น) ตรวจสอบ `python`, `playwright`, `numpy`, `scipy`, `ffmpeg`, `ffprobe`, Headless Chrome, ฟอนต์ `Kanit`, และการมีอยู่ของ `.env` (โดยไม่พิมพ์ค่าคีย์) — **หากไม่ผ่าน ให้แก้ไขให้ครบก่อนบิลด์**
+   (บน Windows ใช้ `python` แทน `python3` หากจำเป็น) ตรวจสอบ `python`, `playwright`, `numpy`, `scipy`, `pillow`, `requests`, `ffmpeg`, `ffprobe`, Headless Chrome/Edge, ฟอนต์ `Kanit`, ไฟล์โลโก้ลายน้ำ `assets/logo-watermark.png`, และการมีอยู่ของ `.env` (โดยไม่พิมพ์ค่าคีย์) — **หากไม่ผ่าน ให้แก้ไขให้ครบก่อนบิลด์**
 2. **ประกอบคลิป + เสียง + Contact Sheet:**
    ```bash
-   python3 ~/.gemini/config/skills/pan-paper-collage-news/scripts/build_collage_news.py <slug>/spec.json --out-dir <slug>/out
+   python3 scripts/build_collage_news.py <slug>/spec.json --out-dir <slug>/out
    ```
    สร้างผลลัพธ์ `clip.mp4` และ `contact-sheet.jpg` (ตาราง 3×2 หรือ 3×3 ที่ครอบคลุมครบทุกฉาก 1–5 รวมถึงช่วงตัวเลขวิ่ง ใบเสร็จ และซับไทย)
 3. **เช็กลิสต์ QA บังคับก่อนส่งมอบ:**
@@ -170,6 +172,7 @@ description: >-
      - ภาพ Full-Bleed เต็มจอ ไร้ขอบดำ
      - มีครบทั้งกระดาษหนังสือพิมพ์ฉีก 2.5D, เทปแปะ, ลูกศร/วงกลมหมึกแดงวาดสด, ตัวเลขสถิติวิ่ง, ใบเสร็จต้นทุน, ตราปั๊ม และฟิล์มเกรน 35mm
      - ซับไทย `Kanit` ไร้กล่องดำทึบ อยู่ใน Safe Zone `x: 80–879`, `y: 270–1248` สระบน/วรรณยุกต์/สระล่างครบถ้วนไม่โดนตัด
+     - โลโก้ลายน้ำ **`Paper News ข่าวดังในอดีต`** มุมล่างขวาคมชัด ไม่บิดเบี้ยว มองเห็นชัดทุกพื้นหลัง และไม่ทับซับไตเติลในทุกฉาก
    - **ตรวจการส่งมอบ:** เมื่อผ่าน QA ครบทั้งหมดแล้ว จึงส่งมอบ:
      - `clip.mp4`
      - `contact-sheet.jpg`

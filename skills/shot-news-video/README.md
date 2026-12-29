@@ -16,15 +16,20 @@ Workflow ผลิตคลิปข่าวสั้นแนวตั้ง *
 - [`SKILL.md`](./SKILL.md) — คำสั่งหลัก กฎความปลอดภัยทางกฎหมาย และ workflow ครบทั้ง 6 ขั้นตอน
 - [`README.md`](./README.md) — เอกสารแนะนำการใช้งานและการตั้งค่า
 - [`completed_topics.md`](./completed_topics.md) — ทะเบียนหัวข้อที่ทำไปแล้วสำหรับป้องกันการเสนอหัวข้อซ้ำ (template ว่างพร้อมใช้งาน)
-- [`references/spec-58s-template.json`](./references/spec-58s-template.json) — เทมเพลตสเปก 5 ฉาก 58 วินาทีสำหรับ `pan-paper-collage-news`
+- [`references/spec-58s-template.json`](./references/spec-58s-template.json) — เทมเพลตสเปก 5 ฉาก 58 วินาทีสำหรับ `pan-paper-collage-news` (รวมตั้งค่าโลโก้ลายน้ำมุมล่างขวา)
+- [`assets/logo-watermark.png`](./assets/logo-watermark.png) — โลโก้ลายน้ำประจำช่อง (`Paper News ข่าวดังในอดีต`) มุมล่างขวาทุกคลิป
+- [`assets/fonts/`](./assets/fonts/) — ฟอนต์ไทย OFL `Kanit` (`Medium`, `SemiBold`, `Bold`, `ExtraBold`)
+- [`scripts/selftest.py`](./scripts/selftest.py) — ตรวจความพร้อมของ Python, Playwright, `ffmpeg`, ฟอนต์, ลายน้ำ และ `.env` (ไม่พิมพ์ค่าคีย์)
+- [`scripts/generate_vo.py`](./scripts/generate_vo.py) — สร้างเสียงพากย์ไทยผ่าน ElevenLabs API (`with-timestamps` + `atempo` อัตโนมัติ)
+- [`scripts/build_collage_news.py`](./scripts/build_collage_news.py) — เอ็นจินเรนเดอร์ 2.5D Torn-Paper Collage `1080×1920 30fps`, ผสม BGM/SFX, มาสเตอร์ `−14 LUFS`, วางลายน้ำ และสร้าง `contact-sheet.jpg`
 - [`agents/openai.yaml`](./agents/openai.yaml) — Metadata สำหรับ OpenAI/Codex skill interface
 
 ## สิ่งที่ต้องเตรียม (Prerequisites)
 
-- Skill **`pan-paper-collage-news`** ติดตั้งไว้ที่ `~/.gemini/config/skills/pan-paper-collage-news/` (พร้อม `scripts/selftest.py`, `scripts/build_collage_news.py`, และฟอนต์ `Kanit`)
-- **Python 3** พร้อม `playwright`, `numpy`, `scipy`
+- **Python 3** พร้อม `playwright`, `numpy`, `scipy`, `pillow`, `requests`
 - **`ffmpeg` / `ffprobe`** ใน `PATH`
-- **Google Chrome** (สำหรับเรนเดอร์โหมด Headless)
+- **Google Chrome / Microsoft Edge / Playwright Chromium Headless Shell** (สำหรับเรนเดอร์โหมด Headless)
+- ฟอนต์ไทย OFL `Kanit` และโลโก้ลายน้ำแนบมาใน `assets/` ของสกิลนี้แล้ว
 - บัญชี **ElevenLabs** ที่มีสิทธิ์เรียก API และ Voice ID ของคุณ
 
 ## การตั้งค่า `.env`

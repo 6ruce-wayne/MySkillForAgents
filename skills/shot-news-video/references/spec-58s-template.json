@@ -25,6 +25,16 @@
       "drop_shadow": true,
       "masking_tape": true,
       "transition": "paper_rip"
+    },
+    "watermark": {
+      "enabled": true,
+      "path": "assets/logo-watermark.png",
+      "position": "bottom-right",
+      "width_px": 175,
+      "margin_right_px": 36,
+      "margin_bottom_px": 44,
+      "opacity": 0.78,
+      "light_halo": true
     }
   },
   "safe_zone": {
@@ -229,7 +239,8 @@
     "output_video": "clip.mp4",
     "verify_ffprobe": true,
     "verify_loudness": true,
-    "verify_safe_zone": true
+    "verify_safe_zone": true,
+    "verify_watermark": true
   },
   "fact_check_sources": [
     {
